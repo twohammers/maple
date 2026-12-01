@@ -145,6 +145,17 @@ svg .nlabel{fill:var(--on-note);font:600 12px var(--font-mono)}
 svg .rlabel{fill:var(--on-root);font:600 12px var(--font-mono)}
 svg .ghost{fill:var(--on-board);opacity:.22}
 svg .ghostroot{fill:var(--root);opacity:.5}
+svg .dimnote{fill:var(--on-board);opacity:.38}
+svg .dimring{fill:var(--bg);stroke:var(--on-board);stroke-opacity:.45;stroke-width:1.5}
+svg .nhit{fill:transparent;cursor:pointer}
+svg .nhit:hover{fill:var(--primary);fill-opacity:.18}
+svg .nhit.lit{fill:var(--primary);fill-opacity:.55}
+svg text{pointer-events:none}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:var(--r-sm);font:500 14px/20px var(--font-ui);padding:8px 14px;cursor:pointer;min-height:38px;touch-action:manipulation}
+.btn:hover{border-color:var(--primary)}
+.btn.on{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.chorddeg button{font-family:var(--font-mono)}
+.sw.dim{width:10px;height:10px;opacity:.45}
 svg .openring{fill:var(--bg);stroke:var(--note);stroke-width:2}
 svg .openring.r{stroke:var(--root)}
 svg .olabel{fill:var(--text);font:600 12px var(--font-mono)}
@@ -247,6 +258,20 @@ kbd{font:500 12px var(--font-mono);border:1px solid var(--border);border-radius:
         <span class="caption" id="posCaption"></span>
       </div>
     </div>
+    <div class="field" id="chordField">
+      <span class="label" id="chordLabel">Chord tones</span>
+      <div class="posbar">
+        <div class="row"><div class="seg" id="chordMode" role="group" aria-labelledby="chordLabel"></div><div class="seg chorddeg" id="chordDeg" role="group" aria-label="Which chord" hidden></div></div>
+        <span class="caption" id="chordCaption"></span>
+      </div>
+    </div>
+    <div class="field">
+      <span class="label" id="listenLabel">Listen</span>
+      <div class="row" role="group" aria-labelledby="listenLabel">
+        <button type="button" class="btn" id="playScale"><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span>Play scale</span></button>
+        <button type="button" class="btn" id="playChord" hidden><svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 4v16l13-8z"/></svg><span>Play chord</span></button>
+      </div>
+    </div>
   </section>
 
   <div class="board-wrap" id="boardWrap"></div>
@@ -297,7 +322,7 @@ const SCALES=[
 ];
 const SC=Object.fromEntries(SCALES.map(s=>[s.id,s]));
 
-let st={inst:'g6',tuning:0,custom:null,root:9,acc:'sharp',scale:'minpent',view:'neck',labels:'notes',frets:12,pos:-1};
+let st={inst:'g6',tuning:0,custom:null,root:9,acc:'sharp',scale:'minpent',view:'neck',labels:'notes',frets:12,pos:-1,chord:'off',cdeg:0};
 try{const s=JSON.parse(localStorage.getItem('scalefinder')||'null'); if(s&&s.inst==='bass'){s.inst=s.tuning===3?'b5':'b4';s.tuning=0;s.custom=null;} if(s&&INST[s.inst]&&SC[s.scale]) st=Object.assign(st,s);}catch(e){}
 function save(){try{localStorage.setItem('scalefinder',JSON.stringify(st))}catch(e){}}
 
@@ -507,7 +532,35 @@ function renderControls(){
   $('fretField').hidden=st.view==='box';
   if(st.frets!==12) st.frets=neckF();
   seg($('frets'),[[12,'0–12'],[neckF(),'0–'+neckF()]],st.frets,v=>{st.frets=v;update();});
+  /* chord tones: the scale's own chords, built by stacking every other scale note */
+  const s=SC[st.scale], seven=s.iv.length===7;
+  seg($('chordMode'),[['off','Off'],['triad','Triad'],['seventh',seven?'7th chord':'4 notes']],st.chord,v=>{st.chord=v;update();});
+  $('chordDeg').hidden=st.chord==='off'||!seven;
+  if(seven&&st.chord!=='off'){if(st.cdeg>6)st.cdeg=0;seg($('chordDeg'),[0,1,2,3,4,5,6].map(d=>[d,chordAt(d).name]),st.cdeg,v=>{st.cdeg=v;update();});}
+  const CH=chordInfo();
+  $('chordCaption').textContent=CH?`${CH.name}: ${CH.pcs.map(p=>noteName(p)).join(' ')} · ${CH.pcs.map(p=>CH.label(p)).join(' ')}`:'Highlight a chord inside the scale';
+  $('playChord').hidden=!CH;
 }
+
+/* ---------- chord tones inside the scale ---------- */
+const CSUF={'0,4,7':'','0,3,7':'m','0,3,6':'dim','0,4,8':'aug','0,4,7,10':'7','0,4,7,11':'maj7','0,3,7,10':'m7','0,3,6,10':'m7♭5','0,3,6,9':'dim7','0,3,7,11':'m(maj7)','0,4,8,11':'maj7♯5','0,4,7,9':'6'};
+function chordAt(d){
+  const s=SC[st.scale],seventh=st.chord==='seventh';
+  let rootIv,iv,k;
+  if(s.iv.length===7){
+    k=seventh?[0,2,4,6]:[0,2,4];rootIv=s.iv[d];
+    iv=k.map(t=>wrap(s.iv[(d+t)%7]-rootIv));
+  }else{
+    /* pentatonic and blues: the home chord only */
+    const minor=s.iv.includes(3);rootIv=0;
+    iv=minor?(seventh?[0,3,7,10]:[0,3,7]):(seventh?[0,4,7,9]:[0,4,7]);
+    k=minor?[0,2,4,6].slice(0,iv.length):(seventh?[0,2,4,5]:[0,2,4]);
+  }
+  const r=wrap(st.root+rootIv),pcs=iv.map(v=>wrap(r+v));
+  const label=pc=>{const i=pcs.indexOf(pc);if(i<0)return '';if(k[i]===0)return 'R';let a=wrap(iv[i]-MAJ[k[i]]);if(a>6)a-=12;return (a===-2?'𝄫':a<0?'♭':a>0?'♯':'')+(k[i]+1);};
+  return {r,pcs,iv,name:noteName(r)+(CSUF[iv.join(',')]??''),label};
+}
+function chordInfo(){if(st.chord==='off')return null;const s=SC[st.scale];return chordAt(s.iv.length===7?Math.min(st.cdeg,6):0);}
 
 /* ---------- board ---------- */
 const mq=window.matchMedia('(max-width:720px)');
@@ -563,29 +616,37 @@ function renderBoard(){
   const orderMap={};
   if(box){const ps=[...new Set(box.notes.map(n=>tun[n.i]+n.f))].sort((a,b)=>a-b);
     box.notes.forEach(n=>{orderMap[n.i+':'+n.f]=ps.indexOf(tun[n.i]+n.f)+1;});}
+  const CH=chordInfo();
   const labelFor=n=>{
     if(st.labels==='blank') return '';
-    if(st.labels==='degrees') return degLabel(ivOf(n.pc));
+    if(st.labels==='degrees') return CH?CH.label(n.pc):degLabel(ivOf(n.pc));
     if(st.labels==='fingers') return n.finger||'';
     if(st.labels==='order') return String(orderMap[n.i+':'+n.f]||'');
     return noteName(n.pc);
   };
+  const hit=(n,x,y)=>o.push(`<circle class="nhit" cx="${x}" cy="${y}" r="15" data-p="${tun[n.i]+n.f}" data-k="${n.i}:${n.f}"><title>${noteName(n.pc)}${Math.floor((tun[n.i]+n.f)/12)-1}</title></circle>`);
   const drawNote=(n,ghost)=>{
-    const [x,y]=P(aN(n.f),cS(n.i)); const root=n.pc===st.root;
+    const [x,y]=P(aN(n.f),cS(n.i)); const root=CH?n.pc===CH.r:n.pc===st.root;
+    if(!ghost&&CH&&!CH.pcs.includes(n.pc)){
+      /* scale notes that aren't in the chord step back */
+      o.push(n.f===0?`<circle class="dimring" cx="${x}" cy="${y}" r="7"/>`:`<circle class="dimnote" cx="${x}" cy="${y}" r="7"/>`);
+      hit(n,x,y);return;
+    }
     if(ghost){
       if(root) o.push(`<rect class="ghostroot" x="${x-6}" y="${y-6}" width="12" height="12" rx="3"/>`);
       else o.push(`<circle class="ghost" cx="${x}" cy="${y}" r="6"/>`);
-      return;
+      hit(n,x,y);return;
     }
     const lab=labelFor(n);
     if(n.f===0){
       o.push(`<circle class="openring${root?' r':''}" cx="${x}" cy="${y}" r="12"/>`);
       if(lab) o.push(`<text class="olabel" x="${x}" y="${y+0.5}" text-anchor="middle" dominant-baseline="middle">${lab}</text>`);
-      return;
+      hit(n,x,y);return;
     }
     if(root) o.push(`<rect class="root" x="${x-14}" y="${y-14}" width="28" height="28" rx="7"/>`);
     else o.push(`<circle class="note" cx="${x}" cy="${y}" r="13"/>`);
     if(lab) o.push(`<text class="${root?'rlabel':'nlabel'}" x="${x}" y="${y+0.5}" text-anchor="middle" dominant-baseline="middle">${lab}</text>`);
+    hit(n,x,y);
   };
   const all=[]; tun.forEach((m,i)=>{for(let f=0;f<=maxF;f++){const pc=(m+f)%12;if(inScale(pc))all.push({i,f,pc});}});
   if(box){
@@ -610,14 +671,15 @@ function renderBoard(){
     $('posCaption').textContent=(box.start===0?'Starts on the root':`Starts on ${degLabel(box.start,s.iv)}`)+` · frets ${box.lo}–${box.hi} · `+(box.N?`${box.N} notes per string${s.blue!==undefined?' + ♭5':''}`:'one finger per fret');
     if(!vertical){const wrap=$('boardWrap');const target=HL+openW+(box.lo-2)*fw;wrap.scrollLeft=Math.max(0,target);}
   }
-  $('legend').innerHTML=`<span><i class="sw r"></i>Root (${rootName()})</span><span><i class="sw"></i>Scale tone</span>`+
+  $('legend').innerHTML=(CH?`<span><i class="sw r"></i>Chord root (${noteName(CH.r)})</span><span><i class="sw"></i>${CH.name} chord tone</span><span><i class="sw dim"></i>Other scale notes</span>`:`<span><i class="sw r"></i>Root (${rootName()})</span><span><i class="sw"></i>Scale tone</span>`)+
     (box&&box.octave?`<span><i class="sw line"></i>One octave, root to root</span>`:'')+
     (box?`<span><i class="sw b"></i>Current box</span><span style="opacity:.8">Faint dots: the rest of the scale</span>`:'')+
-    `<span><svg class="speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>Tap a string name to hear its tuning pitch</span>`;
+    `<span><svg class="speaker" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>Tap any note to hear it · tap a string name for its tuning pitch</span>`;
   $('method').textContent=box
     ? 'Boxes are numbered from the nut up: Box 1 is the one closest to the nut. '+(box.N===0?'Each box is a one-finger-per-fret window, so each finger covers one fret.':box.N===3?'Seven-note scales use three notes per string.':'Pentatonic scales use two notes per string.')
       +' Finger numbers are a common default, not a rule; change them if your hand prefers a different stretch.'+(st.labels==='order'?' Play order numbers the box from its lowest note to its highest: play 1, 2, 3… up, then back down.':'')
     : 'Every note of the scale across the neck. Switch to Boxes to learn it one shape at a time.';
+  if(CH) $('method').textContent+=` Chord tones are the notes of ${CH.name} inside ${rootName()} ${s.short}. End your phrases on them and your playing will sound like it fits the chord.`;
 }
 
 function renderBanner(){
@@ -677,10 +739,62 @@ function startTone(i){
   const v={o,g}; voice=v; setPlaying(i);
   o.onended=()=>{if(voice===v){voice=null;setPlaying(null);if(keepAlive)keepAlive.pause();}};
 }
-$('boardWrap').addEventListener('click',e=>{const g=e.target.closest('[data-tone]');if(g)playTone(+g.dataset.tone);});
+/* tap any note to hear it; play the scale or chord in order */
+let kaTimer=null, seqTimers=[], seqBtn=null;
+function ensureAudio(){
+  try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();}catch(e){return null;}
+  unlockIOS();
+  if(keepAlive){const p=keepAlive.play();if(p&&p.catch)p.catch(()=>{});clearTimeout(kaTimer);kaTimer=setTimeout(()=>{try{keepAlive.pause();}catch(e){}},15000);}
+  if(actx.state!=='running'){try{actx.resume();}catch(e){}}
+  return actx;
+}
+function pluck(m,when,vol){
+  const a=ensureAudio();if(!a)return;
+  const t=Math.max(when||0,a.currentTime+0.02),f=440*Math.pow(2,(m-69)/12),dur=2.5,H=16,re=new Float32Array(H+1),im=new Float32Array(H+1);
+  for(let n=1;n<=H;n++)im[n]=1/Math.pow(n,1.25);
+  const o=a.createOscillator();o.setPeriodicWave(a.createPeriodicWave(re,im));o.frequency.value=f;
+  const lp=a.createBiquadFilter();lp.type='lowpass';lp.frequency.setValueAtTime(Math.min(9000,f*14),t);lp.frequency.exponentialRampToValueAtTime(Math.max(f*3,350),t+dur);
+  const g=a.createGain();g.gain.setValueAtTime(0.0001,t);g.gain.exponentialRampToValueAtTime(vol||0.3,t+0.008);g.gain.setTargetAtTime(0.0001,t+0.02,0.7);
+  o.connect(lp).connect(g).connect(a.destination);o.start(t);o.stop(t+dur);
+}
+function flash(sel){document.querySelectorAll(sel).forEach(el=>{el.classList.add('lit');setTimeout(()=>el.classList.remove('lit'),260);});}
+function stopSeq(){seqTimers.forEach(clearTimeout);seqTimers=[];if(seqBtn&&seqBtn.isConnected){seqBtn.classList.remove('on');seqBtn.querySelector('span').textContent=seqBtn.dataset.label;}seqBtn=null;}
+function playSeq(steps,btn,gap){
+  const same=seqBtn===btn;stopSeq();if(same)return;
+  const a=ensureAudio();if(!a||!steps.length)return;
+  seqBtn=btn;btn.dataset.label=btn.dataset.label||btn.querySelector('span').textContent;btn.classList.add('on');btn.querySelector('span').textContent='Stop';
+  steps.forEach((s,j)=>seqTimers.push(setTimeout(()=>{if(s.chord)s.chord.forEach((m,q)=>pluck(m,0,0.2+0*q));else pluck(s.p);if(s.sel)flash(s.sel);},j*gap)));
+  seqTimers.push(setTimeout(stopSeq,steps.length*gap+400));
+}
+const midOf=(pc,low)=>low+wrap(pc-low);
+$('playScale').onclick=()=>{
+  const s=SC[st.scale],tun=tuning();let steps=[];
+  if(st.view==='box'){
+    const pos=positions(),box=pos[st.pos];if(!box)return;
+    const seen=new Set(),up=box.notes.slice().sort((a,b)=>(tun[a.i]+a.f)-(tun[b.i]+b.f)||a.i-b.i).filter(n=>{const p=tun[n.i]+n.f;if(seen.has(p))return false;seen.add(p);return true;});
+    const seq=up.concat(up.slice(0,-1).reverse());
+    steps=seq.map(n=>({p:tun[n.i]+n.f,sel:`#boardWrap .nhit[data-k="${n.i}:${n.f}"]`}));
+  }else{
+    const r0=midOf(st.root,Math.min(...tun));
+    const up=s.iv.map(v=>r0+v).concat([r0+12]),seq=up.concat(up.slice(0,-1).reverse());
+    steps=seq.map(p=>({p,sel:`#boardWrap .nhit[data-p="${p}"]`}));
+  }
+  playSeq(steps,$('playScale'),st.view==='box'?260:320);
+};
+$('playChord').onclick=()=>{
+  const CH=chordInfo();if(!CH)return;
+  const r0=midOf(CH.r,Math.max(45,Math.min(...tuning()))),ps=CH.iv.map(v=>r0+v).concat([r0+12]);
+  const steps=ps.map(p=>({p,sel:`#boardWrap .nhit[data-p="${p}"]`}));
+  steps.push({chord:ps.slice(0,-1),sel:ps.map(p=>`#boardWrap .nhit[data-p="${p}"]`).join(',')});
+  playSeq(steps,$('playChord'),380);
+};
+$('boardWrap').addEventListener('click',e=>{
+  const g=e.target.closest('[data-tone]');if(g){playTone(+g.dataset.tone);return;}
+  const h=e.target.closest('[data-p]');if(h){pluck(+h.dataset.p);h.classList.add('lit');setTimeout(()=>h.classList.remove('lit'),260);}
+});
 $('boardWrap').addEventListener('keydown',e=>{const g=e.target.closest('[data-tone]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();playTone(+g.dataset.tone);}});
 
-function update(){SP=spelling();if(voice)stopTone();playing=null;renderControls();renderBanner();renderBoard();save();}
+function update(){SP=spelling();if(voice)stopTone();playing=null;stopSeq();renderControls();renderBanner();renderBoard();save();}
 
 /* theme toggle */
 function isDark(){const t=document.documentElement.getAttribute('data-theme');
