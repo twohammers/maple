@@ -257,6 +257,9 @@ svg text{pointer-events:none}
 .cname{font:600 22px/28px var(--font-ui)}
 .card-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:36px}
 .tabtxt{font:500 13px/18px var(--font-mono);color:var(--text-muted)}
+.headbtns{display:inline-flex;gap:6px;flex:none}
+.iconbtn.cadd.on,.iconbtn.cadd.on:hover{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.iconbtn[disabled]{opacity:.35;cursor:default}
 .yours{font:500 12px/16px var(--font-ui);color:var(--root)}
 .iconbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--border);border-radius:50%;background:var(--bg);color:var(--text);cursor:pointer;touch-action:manipulation;flex:none}
 .iconbtn:hover{border-color:var(--primary);color:var(--primary)}
@@ -886,6 +889,8 @@ const SPK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="c
 const SWAP='<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.6-4.5M4 4v3.5h3.5"/><path d="M4 13a8 8 0 0 0 14.6 4.5M20 20v-3.5h-3.5"/></svg>';
 const XIC='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
 const tabOf=fr=>{const hi=Math.max(...fr);return fr.map(f=>f<0?'x':f).join(hi>9?'-':'');};
+const PLUS='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
+const CHECK='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const MAXBANK=6;
 const SCALES_URL='./';
 let PICK=[], BANK=[], SEL=0, KEYF='all', SHOWALL=false, GENRE='all';
@@ -1046,11 +1051,23 @@ function renderResult(ch){
     h+=`<div class="section"><div class="prog-bar"><h2 class="sec-title">Play it: ${cards.map(c=>c.ch.name).join(' – ')}</h2><div class="btnrow"><div class="seg" id="labels" role="group" aria-label="Labels"></div><button type="button" class="btn" id="saveProg" title="Replace My chords with these chords">+ Save to My chords</button><button type="button" class="btn primary" id="playAll">${SPK}<span>Play progression</span></button></div></div>`+
        `<div class="row-cards${cards.length===3?' n3':cards.length===2?' n2':''}" id="cards">`+cards.map((c,j)=>{
          if(!c.fr)return `<div class="card"><div class="card-head"><span class="cnum">${c.num}</span><span class="cname">${c.ch.name}</span><span></span></div><p class="empty">No shape in this tuning</p></div>`;
-         return `<div class="card${c.mine?' mine':''}" data-j="${j}"><div class="card-head"><span class="cnum">${c.num}</span><span class="cname">${c.ch.name}</span><button type="button" class="iconbtn" data-play="${j}" aria-label="Play ${c.ch.name}" title="Play it">${SPK}</button></div>${diagram(c.fr,c.fing,c.barre,c.ch)}<div class="card-foot"><span class="tabtxt">${tabOf(c.fr)}</span>${c.mine?'<span class="yours">Your shape</span>':c.list.length>1?`<span class="shapenav" role="group" aria-label="Ways to play ${c.ch.name}"><button type="button" class="navbtn" data-alt="${j}" data-dir="-1" aria-label="${c.ch.name} lower on the neck" title="Lower on the neck"${c.ix===0?' disabled':''}>‹</button><span class="shapeof" aria-live="polite">Shape ${c.ix+1}/${c.list.length}</span><button type="button" class="navbtn" data-alt="${j}" data-dir="1" aria-label="${c.ch.name} higher on the neck" title="Higher on the neck"${c.ix===c.list.length-1?' disabled':''}>›</button></span>`:''}</div></div>`;
+         return `<div class="card${c.mine?' mine':''}" data-j="${j}"><div class="card-head"><span class="cnum">${c.num}</span><span class="cname">${c.ch.name}</span><span class="headbtns"><button type="button" class="iconbtn cadd" data-cadd="${j}"></button><button type="button" class="iconbtn" data-play="${j}" aria-label="Play ${c.ch.name}" title="Play it">${SPK}</button></span></div>${diagram(c.fr,c.fing,c.barre,c.ch)}<div class="card-foot"><span class="tabtxt">${tabOf(c.fr)}</span>${c.mine?'<span class="yours">Your shape</span>':c.list.length>1?`<span class="shapenav" role="group" aria-label="Ways to play ${c.ch.name}"><button type="button" class="navbtn" data-alt="${j}" data-dir="-1" aria-label="${c.ch.name} lower on the neck" title="Lower on the neck"${c.ix===0?' disabled':''}>‹</button><span class="shapeof" aria-live="polite">Shape ${c.ix+1}/${c.list.length}</span><button type="button" class="navbtn" data-alt="${j}" data-dir="1" aria-label="${c.ch.name} higher on the neck" title="Higher on the neck"${c.ix===c.list.length-1?' disabled':''}>›</button></span>`:''}</div></div>`;
        }).join('')+`</div><p class="note-text">Chords marked "Your shape" are the ones you played. The rest are picked close to where your hand already is${power?', as power chords to match yours':''}.${m.P.deg.some(d=>BORROW[d.n]===d)?` ${m.P.deg.filter(d=>BORROW[d.n]===d).map(d=>d.n).join(', ')} is borrowed from outside the key, which is why it sounds a little unexpected.`:''}</p></div>`;
   }else PICK=[];
   h+=familyHTML(fk.T,fk.mode,seq,power)+soloHTML(fk.T,fk.mode);
-  R.innerHTML=h;wireResult();
+  R.innerHTML=h;wireResult();refreshCardAdds();
+}
+/* + on each chord card: add that chord, in the shape shown, to My chords; a check means it's already there and tapping again takes it out */
+const sameFr=(a,b)=>a&&b&&a.length===b.length&&a.every((f,i)=>f===b[i]);
+function refreshCardAdds(){
+  const full=BANK.length>=MAXBANK;
+  document.querySelectorAll('[data-cadd]').forEach(b=>{
+    const fr=PICK[+b.dataset.cadd],c=fr&&identify(fr),name=c&&!c.unknown?c.name:'this chord',inB=!!fr&&BANK.some(x=>sameFr(x,fr));
+    b.innerHTML=inB?CHECK:PLUS;b.classList.toggle('on',inB);b.setAttribute('aria-pressed',inB);
+    b.disabled=!fr||(full&&!inB);
+    b.title=inB?'In My chords · tap to remove':full?'My chords is full (6)':'Add to My chords';
+    b.setAttribute('aria-label',inB?`Remove ${name} from My chords`:`Add ${name} in this shape to My chords`);
+  });
 }
 function wireResult(){
   if($('playMine'))$('playMine').onclick=()=>strum(notesOf(FR));
@@ -1076,6 +1093,12 @@ $('result').addEventListener('click',e=>{
   const kf=e.target.closest('[data-kf]');if(kf){KEYF=kf.dataset.kf;SEL=0;ALT={};stopPlay();update();return;}
   const gn=e.target.closest('[data-genre]');if(gn){GENRE=gn.dataset.genre;try{localStorage.setItem('maplegenre',GENRE);}catch(err){}KEYF='all';SEL=0;ALT={};SHOWALL=false;stopPlay();update();return;}
   const p=e.target.closest('[data-pick]');if(p){SEL=+p.dataset.pick;ALT={};stopPlay();update();const c=$('cards');if(c&&c.scrollIntoView&&p.classList.contains('nx'))c.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
+  const ca=e.target.closest('[data-cadd]');if(ca){if(ca.disabled)return;const fr=PICK[+ca.dataset.cadd];if(!fr)return;
+    const c=identify(fr),name=c&&!c.unknown?c.name:'Chord';let i=-1;BANK.forEach((x,k)=>{if(sameFr(x,fr))i=k;});
+    if(i>=0)BANK.splice(i,1);else if(BANK.length<MAXBANK)BANK.push(fr.slice());else return;
+    saveBank();renderBank();refreshCardAdds();
+    $('status').innerHTML=i>=0?`<span>Took ${name} out of My chords.</span>`:`<span class="count">Added ${name}</span><span>${tabOf(fr)} is chord ${BANK.length} in My chords.</span>`;
+    return;}
   const pl=e.target.closest('[data-play]');if(pl){const fr=PICK[+pl.dataset.play];if(fr){strum(notesOf(fr));pl.classList.add('playing');setTimeout(()=>pl.classList.remove('playing'),600);}return;}
   const a=e.target.closest('[data-alt]');if(a){if(a.disabled)return;const j=+a.dataset.alt,dir=+(a.dataset.dir||1);ALT[j]=(ALT[j]||0)+dir;stopPlay();update();const b=document.querySelector(`[data-alt="${j}"][data-dir="${dir}"]`);if(b)b.focus();return;}
   const tl=e.target.closest('[data-tile],[data-thear]');
