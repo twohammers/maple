@@ -57,6 +57,12 @@ header .wrap{display:flex;align-items:center;justify-content:space-between;paddi
 .brand{display:flex;align-items:center;gap:10px;font-weight:600;font-size:18px}
 .brand svg{flex:none}
 .brand-sub{font-weight:400;color:var(--text-muted)}
+.hdr-left{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.nav{display:flex;gap:4px;margin-left:8px}
+.nav a{color:var(--text-muted);text-decoration:none;font:500 14px/20px var(--font-ui);padding:6px 10px;border-radius:var(--r-sm)}
+.nav a:hover{color:var(--text)}
+.nav a[aria-current="page"]{color:var(--text);background:var(--surface);box-shadow:inset 0 -2px 0 var(--primary)}
+@media (max-width:560px){.nav{margin-left:0}}
 .brand-sub::before{content:"·";margin-right:10px}
 .themeswitch{display:inline-flex;border:1px solid var(--border);border-radius:var(--r-sm);overflow:hidden}
 .themeswitch button{display:inline-flex;align-items:center;justify-content:center;width:40px;height:34px;background:none;border:0;color:var(--text-muted);cursor:pointer}
@@ -187,9 +193,15 @@ kbd{font:500 12px var(--font-mono);border:1px solid var(--border);border-radius:
 <body>
 <header>
   <div class="wrap">
-    <div class="brand">
-      <svg width="28" height="22" viewBox="0 0 28 22" aria-hidden="true"><rect x="0" y="2" width="28" height="18" rx="3" fill="var(--board)"/><line x1="7" y1="2" x2="7" y2="20" stroke="var(--fret)" stroke-width="2"/><line x1="16" y1="2" x2="16" y2="20" stroke="var(--fret)" stroke-width="2"/><circle cx="11.5" cy="8" r="3" fill="var(--root)"/><circle cx="21.5" cy="14" r="3" fill="var(--note)"/></svg>
-      <span>Maple</span><span class="brand-sub">Scale Finder</span>
+    <div class="hdr-left">
+      <div class="brand">
+        <svg width="28" height="22" viewBox="0 0 28 22" aria-hidden="true"><rect x="0" y="2" width="28" height="18" rx="3" fill="var(--board)"/><line x1="7" y1="2" x2="7" y2="20" stroke="var(--fret)" stroke-width="2"/><line x1="16" y1="2" x2="16" y2="20" stroke="var(--fret)" stroke-width="2"/><circle cx="11.5" cy="8" r="3" fill="var(--root)"/><circle cx="21.5" cy="14" r="3" fill="var(--note)"/></svg>
+        <span>Maple</span>
+      </div>
+      <nav class="nav" aria-label="Pages">
+        <a href="./" aria-current="page">Scales</a>
+        <a href="chords.html">Chords</a>
+      </nav>
     </div>
     <div class="hdr-right">
     <a class="fb" href="https://docs.google.com/forms/d/e/1FAIpQLSfDzDvAwSK747ohyU_8dHdVZlSy_BUF_cU7mVsIsUKw6fvhbw/viewform" target="_blank" rel="noopener">Give feedback</a>
