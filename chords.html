@@ -897,7 +897,10 @@ function familyHTML(T,mode,seq,power){
   const full=BANK.length>=MAXBANK;
   return `<div class="section"><h2 class="sec-title">Chords in ${keyName(T,mode)}</h2><p class="step-sub">These chords all belong together. ${full?'Your 6 slots are full, so remove a chord to add one of these.':'Tap one to add it to My chords and build your own progression.'}</p><div class="family">`+
     MODE[mode].deg.map((d,i)=>{const c=keyChord(T,mode,d,power),on=seq.some(it=>fitIn(it.ch,T,d));
-      return `<div class="tile${on?' on':''}"><button type="button" class="tadd" data-tile="${T}|${mode}|${i}"${full?' disabled':''} aria-label="Add ${c.name} to my chords"><span class="tnum">${d.n}</span><span class="tname">${c.name}</span><span class="trole">${d.role}</span>${on?'<span class="tyours">In your chords</span>':''}</button><button type="button" class="iconbtn sm" data-thear="${T}|${mode}|${i}" aria-label="Hear ${c.name}" title="Hear it">${SPK}</button></div>`;}).join('')+`</div></div>`;
+      /* tiles toggle: a chord already in My chords comes out again on a second tap */
+      const saved=bankItems().some(it=>fitIn(it.ch,T,d));
+      const tag=saved?'In your chords · tap to remove':on?'Playing now · tap to save':'';
+      return `<div class="tile${on?' on':''}"><button type="button" class="tadd" data-tile="${T}|${mode}|${i}" aria-pressed="${saved}"${full&&!saved?' disabled':''} aria-label="${saved?`Remove ${c.name} from my chords`:`Add ${c.name} to my chords`}"><span class="tnum">${d.n}</span><span class="tname">${c.name}</span><span class="trole">${d.role}</span>${tag?`<span class="tyours">${tag}</span>`:''}</button><button type="button" class="iconbtn sm" data-thear="${T}|${mode}|${i}" aria-label="Hear ${c.name}" title="Hear it">${SPK}</button></div>`;}).join('')+`</div></div>`;
 }
 function soloHTML(T,mode){
   const t=nm(tonicSp(T,mode));
@@ -1017,11 +1020,23 @@ $('result').addEventListener('click',e=>{
     const [T,mode,i]=(tl.dataset.tile||tl.dataset.thear).split('|'),power=bankItems().length&&bankItems().every(it=>it.ch.t.id==='5');
     const c=keyChord(+T,mode,MODE[mode].deg[+i],power),v=shapeNear(c);if(!v)return;
     if(tl.dataset.thear){strum(notesOf(v.frets));return;}
+    const kd=MODE[mode].deg[+i];
+    /* already saved: take the most recent copy back out */
+    const hits=BANK.map((fr,k)=>{const c=identify(fr);return c&&!c.unknown&&fitIn(c,+T,kd)?k:-1;}).filter(k=>k>=0);
+    if(hits.length){
+      BANK.splice(hits[hits.length-1],1);saveBank();SEL=0;ALT={};SHOWALL=false;stopPlay();update();
+      $('status').innerHTML=`<span class="count">Removed ${c.name}</span><span>Tap it again to add it back.</span>`;
+      return;
+    }
     if(BANK.length>=MAXBANK)return;
-    /* a chord on the fretboard that isn't saved yet goes in first, so the order stays right */
     const cur=played(FR).length>=MIN?identify(FR):null;
-    if(cur&&!cur.unknown&&BANK.length<MAXBANK-1){BANK.push(FR.slice());}
-    BANK.push(v.frets.slice());saveBank();
+    if(cur&&!cur.unknown&&fitIn(cur,+T,kd)){BANK.push(FR.slice());}
+    else{
+      /* a chord on the fretboard that isn't saved yet goes in first, so the order stays right */
+      if(cur&&!cur.unknown&&BANK.length<MAXBANK-1)BANK.push(FR.slice());
+      BANK.push(v.frets.slice());
+    }
+    saveBank();
     FR=new Array(tuning().length).fill(-1);SEL=0;ALT={};SHOWALL=false;stopPlay();update();strum(notesOf(v.frets));
     $('status').innerHTML=`<span class="count">Added ${c.name}</span><span>${BANK.length<MAXBANK?'Play another chord, or tap one from the key below.':'That\'s 6 chords.'}</span>`;
     return;
