@@ -306,11 +306,12 @@ svg .dname{fill:var(--text-muted);font:500 10px var(--font-mono)}
 .dplay{flex:none;min-height:40px;padding:8px 12px}
 body.has-dock footer{padding-bottom:72px}
 @media (max-width:560px){.dlab{display:none}.dtxt{display:none}.dplay{padding:8px 11px}.dplay.stop .dtxt{display:inline}}
-.tabwrap{display:flex;flex-direction:column;gap:2px;min-width:0}
-.shapeof{font:400 12px/16px var(--font-ui);color:var(--text-muted)}
-.altbtn{display:inline-flex;align-items:center;gap:6px;flex:none;background:var(--bg);border:1px solid var(--border);border-radius:999px;color:var(--text);font:500 13px/18px var(--font-ui);padding:7px 12px;cursor:pointer;min-height:36px;touch-action:manipulation}
-.altbtn:hover{border-color:var(--primary);color:var(--primary)}
-@media (max-width:560px){.card-foot{flex-wrap:wrap}.altbtn{width:100%;justify-content:center}}
+.card-foot{flex-wrap:wrap;row-gap:6px}
+.shapenav{display:inline-flex;align-items:center;gap:2px;margin-left:auto;flex:none}
+@media (max-width:560px){.card-foot .tabtxt{flex-basis:100%}.shapenav{margin:0 auto}}
+.shapeof{font:500 13px/18px var(--font-ui);color:var(--text-muted);min-width:64px;text-align:center;font-variant-numeric:tabular-nums}
+.navbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:1px solid var(--border);border-radius:50%;background:var(--bg);color:var(--text);font:500 20px/1 var(--font-ui);cursor:pointer;touch-action:manipulation;padding:0 0 2px}
+.navbtn:hover{border-color:var(--primary);color:var(--primary)}
 .family{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .tile{position:relative;display:flex}
 .tadd{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 10px 12px;color:var(--text);cursor:pointer;min-height:104px}
@@ -1028,14 +1029,14 @@ function renderResult(ch){
     const cards=m.P.deg.map((d,j)=>{
       const t=seq.findIndex(it=>fitIn(it.ch,m.T,d));
       if(t>=0){const it=seq[t];return {mine:true,ch:it.ch,fr:it.fr,fing:it.fa.fingers,barre:it.fa.barres,num:d.n,list:[]};}
-      const kc=keyChord(m.T,m.mode,d,power),l=ranked(kc.r,kc.type,c0).slice(0,8),v=l.length?l[(ALT[j]||0)%l.length]:null;
+      const kc=keyChord(m.T,m.mode,d,power),l=ranked(kc.r,kc.type,c0).slice(0,8),v=l.length?l[(((ALT[j]||0)%l.length)+l.length)%l.length]:null;
       return {ch:kc,fr:v&&v.frets,fing:v&&v.fingers,barre:v&&v.barre?[v.barre]:[],num:d.n,list:l};
     });
     PICK=cards.map(c=>c.fr);
     h+=`<div class="section"><div class="prog-bar"><h2 class="sec-title">Play it: ${cards.map(c=>c.ch.name).join(' – ')}</h2><div class="btnrow"><div class="seg" id="labels" role="group" aria-label="Labels"></div><button type="button" class="btn" id="saveProg" title="Replace My chords with these chords">+ Save to My chords</button><button type="button" class="btn primary" id="playAll">${SPK}<span>Play progression</span></button></div></div>`+
        `<div class="row-cards${cards.length===3?' n3':cards.length===2?' n2':''}" id="cards">`+cards.map((c,j)=>{
          if(!c.fr)return `<div class="card"><div class="card-head"><span class="cnum">${c.num}</span><span class="cname">${c.ch.name}</span><span></span></div><p class="empty">No shape in this tuning</p></div>`;
-         return `<div class="card${c.mine?' mine':''}" data-j="${j}"><div class="card-head"><span class="cnum">${c.num}</span><span class="cname">${c.ch.name}</span><button type="button" class="iconbtn" data-play="${j}" aria-label="Play ${c.ch.name}" title="Play it">${SPK}</button></div>${diagram(c.fr,c.fing,c.barre,c.ch)}<div class="card-foot"><span class="tabwrap"><span class="tabtxt">${tabOf(c.fr)}</span>${!c.mine&&c.list.length>1?`<span class="shapeof">Shape ${(ALT[j]||0)%c.list.length+1} of ${c.list.length}</span>`:''}</span>${c.mine?'<span class="yours">Your shape</span>':c.list.length>1?`<button type="button" class="altbtn" data-alt="${j}" aria-label="Show another way to play ${c.ch.name}">${SWAP}<span>Other shape</span></button>`:''}</div></div>`;
+         return `<div class="card${c.mine?' mine':''}" data-j="${j}"><div class="card-head"><span class="cnum">${c.num}</span><span class="cname">${c.ch.name}</span><button type="button" class="iconbtn" data-play="${j}" aria-label="Play ${c.ch.name}" title="Play it">${SPK}</button></div>${diagram(c.fr,c.fing,c.barre,c.ch)}<div class="card-foot"><span class="tabtxt">${tabOf(c.fr)}</span>${c.mine?'<span class="yours">Your shape</span>':c.list.length>1?`<span class="shapenav" role="group" aria-label="Ways to play ${c.ch.name}"><button type="button" class="navbtn" data-alt="${j}" data-dir="-1" aria-label="Previous ${c.ch.name} shape">‹</button><span class="shapeof" aria-live="polite">Shape ${(((ALT[j]||0)%c.list.length)+c.list.length)%c.list.length+1}/${c.list.length}</span><button type="button" class="navbtn" data-alt="${j}" data-dir="1" aria-label="Next ${c.ch.name} shape">›</button></span>`:''}</div></div>`;
        }).join('')+`</div><p class="note-text">Chords marked "Your shape" are the ones you played. The rest are picked close to where your hand already is${power?', as power chords to match yours':''}.${m.P.deg.some(d=>BORROW[d.n]===d)?` ${m.P.deg.filter(d=>BORROW[d.n]===d).map(d=>d.n).join(', ')} is borrowed from outside the key, which is why it sounds a little unexpected.`:''}</p></div>`;
   }else PICK=[];
   h+=familyHTML(fk.T,fk.mode,seq,power)+soloHTML(fk.T,fk.mode);
@@ -1066,7 +1067,7 @@ $('result').addEventListener('click',e=>{
   const gn=e.target.closest('[data-genre]');if(gn){GENRE=gn.dataset.genre;try{localStorage.setItem('maplegenre',GENRE);}catch(err){}KEYF='all';SEL=0;ALT={};SHOWALL=false;stopPlay();update();return;}
   const p=e.target.closest('[data-pick]');if(p){SEL=+p.dataset.pick;ALT={};stopPlay();update();const c=$('cards');if(c&&c.scrollIntoView&&p.classList.contains('nx'))c.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
   const pl=e.target.closest('[data-play]');if(pl){const fr=PICK[+pl.dataset.play];if(fr){strum(notesOf(fr));pl.classList.add('playing');setTimeout(()=>pl.classList.remove('playing'),600);}return;}
-  const a=e.target.closest('[data-alt]');if(a){const j=+a.dataset.alt;ALT[j]=(ALT[j]||0)+1;stopPlay();update();const b=document.querySelector(`[data-alt="${j}"]`);if(b)b.focus();return;}
+  const a=e.target.closest('[data-alt]');if(a){const j=+a.dataset.alt,dir=+(a.dataset.dir||1);ALT[j]=(ALT[j]||0)+dir;stopPlay();update();const b=document.querySelector(`[data-alt="${j}"][data-dir="${dir}"]`);if(b)b.focus();return;}
   const tl=e.target.closest('[data-tile],[data-thear]');
   if(tl){
     const [T,mode,i]=(tl.dataset.tile||tl.dataset.thear).split('|'),power=bankItems().length&&bankItems().every(it=>it.ch.t.id==='5');
