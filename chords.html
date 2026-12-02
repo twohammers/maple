@@ -283,6 +283,14 @@ svg .dname{fill:var(--text-muted);font:500 10px var(--font-mono)}
 .found .btnrow{align-items:center}
 @media (max-width:900px){.bank{grid-template-columns:repeat(3,minmax(0,1fr))}.bk.empty-slot{grid-column:span 3}}
 @media (max-width:420px){.bank{grid-template-columns:repeat(2,minmax(0,1fr))}.bk.empty-slot{grid-column:span 2}}
+.genres{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.genres .label{margin-right:4px}
+.genres button{background:var(--bg);border:1px solid var(--border);border-radius:999px;color:var(--text);font:500 14px/20px var(--font-ui);padding:7px 12px;cursor:pointer;min-height:38px;display:inline-flex;align-items:center;gap:6px}
+.genres button small{font:500 12px var(--font-mono);color:var(--text-muted)}
+.genres button:hover{border-color:var(--primary)}
+.genres button[aria-pressed="true"]{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.genres button[aria-pressed="true"] small{color:var(--on-primary)}
+.genres button.none{opacity:.55}
 .family{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px}
 .tile{position:relative;display:flex}
 .tadd{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:10px 10px 12px;color:var(--text);cursor:pointer;min-height:104px}
@@ -429,7 +437,10 @@ const TEMPL=[
   {id:'m7b5',suf:'m7♭5',   name:'half-diminished',    iv:[0,3,6,10], k:[0,2,4,6], fam:'dim'},
   {id:'dim7',suf:'dim7',   name:'diminished 7th',     iv:[0,3,6,9],  k:[0,2,4,6], fam:'none'}
 ];
-const TRIAD={maj:{iv:[0,4,7],k:[0,2,4],suf:''},m:{iv:[0,3,7],k:[0,2,4],suf:'m'},dim:{iv:[0,3,6],k:[0,2,4],suf:'dim'},'5':{iv:[0,7],k:[0,4],suf:'5'}};
+const TRIAD={maj:{iv:[0,4,7],k:[0,2,4],suf:''},m:{iv:[0,3,7],k:[0,2,4],suf:'m'},dim:{iv:[0,3,6],k:[0,2,4],suf:'dim'},'5':{iv:[0,7],k:[0,4],suf:'5'},
+  maj7:{iv:[0,4,7,11],k:[0,2,4,6],suf:'maj7'},'7':{iv:[0,4,7,10],k:[0,2,4,6],suf:'7'},m7:{iv:[0,3,7,10],k:[0,2,4,6],suf:'m7'},m7b5:{iv:[0,3,6,10],k:[0,2,4,6],suf:'m7♭5'}};
+/* which family each chord quality belongs to, for matching the user's chords */
+const FAMQ={maj:'maj','7':'maj',maj7:'maj',m:'m',m7:'m',dim:'dim',m7b5:'dim','5':'any'};
 
 /* keys: each mode's seven chords, with a plain-language role for each */
 const MODE={
@@ -443,27 +454,43 @@ const MODE={
     {n:'VII',iv:10,q:'maj',st:6,role:'Pushes back home'}]}
 };
 /* chords borrowed from outside the key that rock and metal use all the time */
-const BORROW={'♭VII':{n:'♭VII',iv:10,q:'maj',st:6},'V':{n:'V',iv:7,q:'maj',st:4},'♭II':{n:'♭II',iv:1,q:'maj',st:1}};
+const BORROW={'♭VII':{n:'♭VII',iv:10,q:'maj',st:6},'V':{n:'V',iv:7,q:'maj',st:4},'♭II':{n:'♭II',iv:1,q:'maj',st:1},'♭V':{n:'♭V',iv:6,q:'maj',st:4},'♭III':{n:'♭III',iv:3,q:'maj',st:2}};
 const dg=(mode,n)=>MODE[mode].deg.find(d=>d.n===n)||BORROW[n];
-const PR=(id,mode,ns,nick)=>({id,mode,deg:ns.map(n=>dg(mode,n)),nick});
+/* a key chord played with a different quality, like ii as ii7 */
+const dq=(mode,base,q,label)=>Object.assign({},dg(mode,base),{q,n:label});
+const PR=(id,mode,ns,nick,g)=>({id,mode,deg:ns.map(n=>typeof n==='string'?dg(mode,n):n),nick,g});
+const GENRES=[['pop','Pop'],['rock','Rock'],['metal','Metal'],['jazz','Jazz'],['blues','Blues'],['hiphop','Hip hop'],['country','Country & folk']];
 /* the 9 major-key progressions from the reference books, plus common rock and metal ones */
+/* the 9 major-key progressions from the reference books, plus common ones from other styles.
+   Each is tagged with the styles it shows up in most; many live in several. */
 const PROGS=[
-  PR('145','maj',['I','IV','V'],'Three-chord rock'),
-  PR('1564','maj',['I','V','vi','IV'],'Pop anthem'),
-  PR('m167','min',['i','VI','VII'],'Metal anthem'),
-  PR('m1637','min',['i','VI','III','VII'],'Minor pop loop'),
-  PR('1645','maj',['I','vi','IV','V'],'50s doo-wop'),
-  PR('m176','min',['i','VII','VI'],'Descending riff'),
-  PR('1b74','maj',['I','♭VII','IV'],'Classic rock'),
-  PR('m145','min',['i','iv','v'],'Minor three-chord'),
-  PR('m1765','min',['i','VII','VI','V'],'Andalusian'),
-  PR('m1b2','min',['i','♭II'],'Phrygian riff'),
-  PR('1465','maj',['I','IV','vi','V'],''),
-  PR('1625','maj',['I','vi','ii','V'],'Turnaround'),
-  PR('1425','maj',['I','IV','ii','V'],''),
-  PR('1345','maj',['I','iii','IV','V'],''),
-  PR('1563','maj',['I','V','vi','iii'],'Canon-style'),
-  PR('1415','maj',['I','IV','I','V'],'')
+  PR('145','maj',['I','IV','V'],'Three-chord rock',['rock','blues','country']),
+  PR('1564','maj',['I','V','vi','IV'],'Pop anthem',['pop','rock']),
+  PR('m167','min',['i','VI','VII'],'Metal anthem',['metal','rock']),
+  PR('m1637','min',['i','VI','III','VII'],'Minor pop loop',['pop','hiphop','rock']),
+  PR('1645','maj',['I','vi','IV','V'],'50s doo-wop',['pop','country']),
+  PR('m176','min',['i','VII','VI'],'Descending riff',['metal','rock']),
+  PR('1b74','maj',['I','♭VII','IV'],'Classic rock',['rock']),
+  PR('251','maj',[dq('maj','ii','m7','ii7'),dq('maj','V','7','V7'),dq('maj','I','maj7','Imaj7')],'The ii–V–I',['jazz']),
+  PR('m145','min',['i','iv','v'],'Minor three-chord',['metal','rock']),
+  PR('b7','maj',[dq('maj','I','7','I7'),dq('maj','IV','7','IV7'),dq('maj','V','7','V7')],'Blues changes',['blues','rock']),
+  PR('m16','min',['i','VI'],'Dark two-chord loop',['hiphop','pop','metal']),
+  PR('m1765','min',['i','VII','VI','V'],'Andalusian',['metal','rock']),
+  PR('m1b2','min',['i','♭II'],'Phrygian riff',['metal']),
+  PR('1625j','maj',[dq('maj','I','maj7','Imaj7'),dq('maj','vi','m7','vi7'),dq('maj','ii','m7','ii7'),dq('maj','V','7','V7')],'Jazz turnaround',['jazz']),
+  PR('m251','min',[dq('min','ii°','m7b5','iiø7'),dq('min','V','7','V7'),dq('min','i','m7','i7')],'Minor ii–V–i',['jazz']),
+  PR('lofi','maj',[dq('maj','ii','m7','ii7'),dq('maj','V','7','V7'),dq('maj','I','maj7','Imaj7'),dq('maj','vi','m7','vi7')],'Lo-fi loop',['hiphop','jazz']),
+  PR('m14','min',['i','iv'],'Minor vamp',['hiphop','metal','blues']),
+  PR('m1b5','min',['i','♭V'],'Tritone riff',['metal']),
+  PR('1b34','maj',['I','♭III','IV'],'Garage rock',['rock']),
+  PR('154','maj',['I','V','IV'],'Rock anthem',['rock','country']),
+  PR('b1415','maj',[dq('maj','I','7','I7'),dq('maj','IV','7','IV7'),dq('maj','I','7','I7'),dq('maj','V','7','V7')],'Blues shuffle',['blues']),
+  PR('1465','maj',['I','IV','vi','V'],'',['pop']),
+  PR('1625','maj',['I','vi','ii','V'],'Turnaround',['pop','jazz']),
+  PR('1425','maj',['I','IV','ii','V'],'',['pop','country']),
+  PR('1345','maj',['I','iii','IV','V'],'',['pop']),
+  PR('1563','maj',['I','V','vi','iii'],'Canon-style',['pop']),
+  PR('1415','maj',['I','IV','I','V'],'',['country','blues','rock'])
 ];
 
 let st={inst:'g6',tuning:0,custom:null,customAcc:'sharp',labels:'fingers'};
@@ -581,6 +608,7 @@ function shapes(rootPc,type){
   if(CACHE[key])return CACHE[key];
   const S=tun.length,q=TRIAD[type],uke=INST[st.inst].uke,NF=neckF();
   const pcs=q.iv.map(v=>wrap(rootPc+v)),power=type==='5';
+  const need=q.iv.length>3?pcs.filter((_,i)=>q.iv[i]!==7):pcs;
   const maxStr=power?3:Math.min(6,S),minStr=power?2:uke?S:3;
   const found=new Map();
   const consider=frets=>{
@@ -590,7 +618,7 @@ function shapes(rootPc,type){
     const low=pl.reduce((a,b)=>b.p<a.p?b:a);
     if(!uke&&wrap(low.p)!==rootPc)return;
     const have=new Set(pl.map(o=>wrap(o.p)));
-    if(!pcs.every(pc=>have.has(pc)))return;
+    if(!need.every(pc=>have.has(pc)))return;
     const fretted=pl.filter(o=>o.f>0).map(o=>o.f);
     const mn=fretted.length?Math.min(...fretted):0,mx=fretted.length?Math.max(...fretted):0;
     if(mx-mn>3)return;
@@ -637,12 +665,12 @@ const parseKey=id=>({T:parseInt(id,10),mode:String(id).endsWith('min')?'min':'ma
 const tonicSp=(T,mode)=>spellRoot(T,mode==='min'?AEO:MAJ);
 const keyName=(T,mode)=>nm(tonicSp(T,mode))+' '+MODE[mode].name;
 function keyChord(T,mode,d,power){
-  const ts=tonicSp(T,mode),L=(ts.L+d.st)%7,pc=wrap(T+d.iv),type=power&&d.q!=='dim'?'5':d.q,q=TRIAD[type];
+  const ts=tonicSp(T,mode),L=(ts.L+d.st)%7,pc=wrap(T+d.iv),type=power&&FAMQ[d.q]!=='dim'?'5':d.q,q=TRIAD[type];
   const root=LET[L]+ACC(accOf(pc,L));
   return {d,r:pc,L,iv:q.iv,k:q.k,type,name:root+q.suf,rootName:root,num:d.n};
 }
 /* can the user's chord stand in for this chord of the key? power and sus chords fit major or minor spots */
-function compat(ch,d){const f=ch.t.fam;if(f==='none')return false;if(f==='any')return d.q!=='dim';return f===d.q;}
+function compat(ch,d){const f=ch.t.fam,df=FAMQ[d.q];if(f==='none')return false;if(f==='any')return df!=='dim';return f===df;}
 const fitIn=(ch,T,d)=>wrap(T+d.iv)===ch.r&&compat(ch,d);
 
 /* ---------- audio ---------- */
@@ -816,7 +844,8 @@ const XIC='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="c
 const tabOf=fr=>{const hi=Math.max(...fr);return fr.map(f=>f<0?'x':f).join(hi>9?'-':'');};
 const MAXBANK=6;
 const SCALES_URL='./';
-let PICK=[], BANK=[], SEL=0, KEYF='all', SHOWALL=false;
+let PICK=[], BANK=[], SEL=0, KEYF='all', SHOWALL=false, GENRE='all';
+try{const g=localStorage.getItem('maplegenre');if(g&&(g==='all'||GENRES.some(x=>x[0]===g)))GENRE=g;}catch(e){}
 const tunKey=()=>st.inst+'|'+tuning().join(',');
 function loadBank(){try{const b=JSON.parse(localStorage.getItem('maplebank')||'null');if(b&&b.k===tunKey()&&Array.isArray(b.items))BANK=b.items.filter(fr=>Array.isArray(fr)&&fr.length===tuning().length).slice(0,MAXBANK);}catch(e){}}
 function saveBank(){try{localStorage.setItem('maplebank',JSON.stringify({k:tunKey(),items:BANK}));}catch(e){}}
@@ -907,9 +936,11 @@ function renderResult(ch){
        ` Try removing the odd one out.</p></div>`;
     PICK=[];R.innerHTML=h;wireResult();return;
   }
-  const keysIn=[...new Set(A.matches.map(m=>m.id))];
+  /* style filter first, then key filter */
+  const base=A.matches.filter(m=>GENRE==='all'||m.P.g.includes(GENRE));
+  const keysIn=[...new Set(base.map(m=>m.id))];
   if(KEYF!=='all'&&!keysIn.includes(KEYF)&&!A.full.some(k=>k.id===KEYF))KEYF='all';
-  const list=A.matches.filter(m=>KEYF==='all'||m.id===KEYF);
+  const list=base.filter(m=>KEYF==='all'||m.id===KEYF);
   if(SEL>=list.length)SEL=0;
   const inOrder=list.filter(m=>m.inOrder).length;
   const nx={};
@@ -918,12 +949,18 @@ function renderResult(ch){
   const nexts=Object.values(nx).sort((a,b)=>b.n-a.n);
   /* the key used for the chord family and the solo links */
   /* family and solo links follow the chosen key filter, else the chosen in-order progression, else the key whose home chord you started on */
-  const fk=KEYF!=='all'?parseKey(KEYF):(list[SEL]&&list[SEL].inOrder)||!A.full.length?{T:list[SEL].T,mode:list[SEL].mode}:{T:A.full[0].T,mode:A.full[0].mode};
+  const fk=KEYF!=='all'?parseKey(KEYF):list[SEL]&&(list[SEL].inOrder||!A.full.length)?{T:list[SEL].T,mode:list[SEL].mode}:A.full.length?{T:A.full[0].T,mode:A.full[0].mode}:{T:A.matches[0].T,mode:A.matches[0].mode};
+  const gname=GENRE==='all'?'':GENRES.find(x=>x[0]===GENRE)[1].toLowerCase();
   const many=seq.length>1;
   let sum;
-  if(!list.length) sum=`No common progression uses ${many?'these chords together':'this chord'} yet, but ${many?'they all belong':'it belongs'} to ${keyName(fk.T,fk.mode)}. Build your own from the chords below.`;
+  if(!list.length&&GENRE!=='all'&&A.matches.length) sum=`None of Maple's ${gname} progressions use ${many?'these chords together':'this chord'}. Try another style, or build your own from the chords in ${keyName(fk.T,fk.mode)} below.`;
+  else if(!list.length) sum=`No common progression uses ${many?'these chords together':'this chord'} yet, but ${many?'they all belong':'it belongs'} to ${keyName(fk.T,fk.mode)}. Build your own from the chords below.`;
   else sum=`${inOrder?`${inOrder} progression${inOrder>1?'s':''} play${inOrder>1?'':'s'} ${many?'your chords in this order':'this chord'}.`:'No common progression plays these in this exact order, but these use the same chords.'}`;
-  h+=`<div class="section"><h2 class="sec-title">${banked.length?'Where your chords fit':`Where ${cur?cur.name:names} fits`}</h2><p class="step-sub">${names}: ${sum}</p>`;
+  h+=`<div class="section"><h2 class="sec-title">${banked.length?'Where your chords fit':`Where ${cur?cur.name:names} fits`}</h2>`;
+  /* style filter, with how many matching progressions each style has */
+  const gcount=id=>A.matches.filter(m=>id==='all'||m.P.g.includes(id)).length;
+  h+=`<div class="genres" role="group" aria-label="Style of music"><span class="label">Style</span>`+[['all','All styles']].concat(GENRES).map(([id,label])=>{const n=gcount(id);return `<button type="button" data-genre="${id}" aria-pressed="${GENRE===id}" class="${n?'':'none'}">${label}<small>${n}</small></button>`;}).join('')+`</div>`;
+  h+=`<p class="step-sub">${names}: ${sum}</p>`;
   if(keysIn.length>1) h+=`<div class="keys" role="group" aria-label="Filter by key"><button type="button" data-kf="all" aria-pressed="${KEYF==='all'}"><span class="kn">All keys</span><span class="kr">${A.matches.length} progressions</span></button>`+
      keysIn.map(id=>{const k=parseKey(id),ns=seq.map(it=>{const d=A.matches.find(m=>m.id===id).P.deg.find(d=>fitIn(it.ch,k.T,d));return d?d.n:'?';});
        return `<button type="button" data-kf="${id}" aria-pressed="${KEYF===id}"><span class="kn">${keyName(k.T,k.mode)}</span><span class="kr">${many?'Your chords are ':'It\'s the '}${ns.join('–')}</span></button>`;}).join('')+`</div>`;
@@ -970,7 +1007,8 @@ function wireResult(){
   if($('showAll'))$('showAll').onclick=()=>{SHOWALL=!SHOWALL;update();};
 }
 $('result').addEventListener('click',e=>{
-  const kf=e.target.closest('[data-kf]');if(kf){KEYF=kf.dataset.kf==='all'?'all':+kf.dataset.kf;SEL=0;ALT={};stopPlay();update();return;}
+  const kf=e.target.closest('[data-kf]');if(kf){KEYF=kf.dataset.kf;SEL=0;ALT={};stopPlay();update();return;}
+  const gn=e.target.closest('[data-genre]');if(gn){GENRE=gn.dataset.genre;try{localStorage.setItem('maplegenre',GENRE);}catch(err){}KEYF='all';SEL=0;ALT={};SHOWALL=false;stopPlay();update();return;}
   const p=e.target.closest('[data-pick]');if(p){SEL=+p.dataset.pick;ALT={};stopPlay();update();const c=$('cards');if(c&&c.scrollIntoView&&p.classList.contains('nx'))c.scrollIntoView({block:'nearest',behavior:'smooth'});return;}
   const pl=e.target.closest('[data-play]');if(pl){const fr=PICK[+pl.dataset.play];if(fr){strum(notesOf(fr));pl.classList.add('playing');setTimeout(()=>pl.classList.remove('playing'),600);}return;}
   const a=e.target.closest('[data-alt]');if(a){const j=+a.dataset.alt;ALT[j]=(ALT[j]||0)+1;stopPlay();update();const b=document.querySelector(`[data-alt="${j}"]`);if(b)b.focus();return;}
